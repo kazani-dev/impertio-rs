@@ -37,6 +37,11 @@ impl Templates {
 
         tera.autoescape_on(Vec::<&str>::new()); // I trust the page-writer not to XSS themself with a static site.
 
+        tera.register_filter("date", tera_contrib::dates::date);
+        tera.register_function("now", tera_contrib::dates::now);
+        tera.register_test("before", tera_contrib::dates::is_before);
+        tera.register_test("after", tera_contrib::dates::is_after);
+
         Ok(tera)
     }
 

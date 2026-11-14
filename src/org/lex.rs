@@ -492,7 +492,7 @@ impl Lexer {
                             }
                         });
 
-                        if buf != vec![] {
+                        if !buf.is_empty() {
                             args.push(buf.iter().collect::<String>().trim().into());
                         }
 

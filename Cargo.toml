@@ -23,5 +23,6 @@ serde = { version = "1.0.197", features = ["derive"] }
 serde_yaml = "0.9.32"
 sitemap-rs = "0.7.0"
 tera = { version = "2", features = ["glob_fs"] }
+tera-contrib = { version = "0.3.0", features = ["date"] }
 unicode-segmentation = "1.10.1"
 walkdir = "2.3.3"
