@@ -39,6 +39,19 @@ fn main() -> anyhow::Result<()> {
     log::info!("Beginning to process `{}`", args.source);
     log::info!("Outputting to `{}`", args.dest);
 
+    if !std::fs::exists(&args.dest).unwrap_or(false) {
+        std::fs::create_dir(&args.dest).unwrap();
+
+        log::info!(
+            "Created output directory at `{}`",
+            PathBuf::from(&args.dest)
+                .canonicalize()
+                .unwrap()
+                .to_str()
+                .unwrap()
+        );
+    }
+
     let mut fd = FileDispatcher::new(&args.source, config);
 
     fd.handle_files(args.dest, args.source)?;
