@@ -1,6 +1,6 @@
 use std::{
     error::Error,
-    fs::{create_dir_all, File},
+    fs::{File, create_dir_all},
     path::Path,
 };
 
@@ -10,11 +10,14 @@ pub(super) fn open_as_writable(path: &Path) -> std::io::Result<File> {
     File::create(path)
 }
 
-pub(super) fn needs_updated(old: &Path, new: &Path) -> std::io::Result<bool> {
-    let needs_created = !new.exists();
+pub(super) fn needs_updated(source: &Path, output: &Path) -> std::io::Result<bool> {
+    let needs_created = !output.exists();
 
-    let new_last_modified_at = new.metadata()?.modified()?;
-    let old_last_modified_at = old.metadata()?.modified()?;
+    let Ok(new_last_modified_at) = output.metadata().and_then(|metadata| metadata.modified())
+    else {
+        return Ok(true);
+    };
+    let old_last_modified_at = source.metadata()?.modified()?;
 
     let is_older = new_last_modified_at < old_last_modified_at;
 
