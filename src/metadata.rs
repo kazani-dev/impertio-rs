@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: 2024 Ohin "Kazani" Taylor <kazani@kazani.dev>
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 Ohin "Kazani" Taylor <kazani@kazani.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 #[derive(Clone, Debug)]
 pub enum Metadata {

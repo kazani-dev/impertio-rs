@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: 2024–2026 Ohin "Kazani" Taylor <kazani@kazani.dev>
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 Ohin "Kazani" Taylor <kazani@kazani.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::config::Config;
 use crate::handlers::context::FileContext;

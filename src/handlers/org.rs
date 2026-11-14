@@ -39,10 +39,6 @@ impl FileHandler for OrgHandler {
         let html_file = ctx.output_path.with_extension("html");
         let source_file: PathBuf = ctx.output_path.with_extension("org");
 
-        // if !file_changed(&file, &html_file)? && !file_changed(&file, &source_file)? {
-        //     return Ok(());
-        // }
-
         match file
             .file_stem()
             .unwrap_or(file.as_os_str())
@@ -114,7 +110,6 @@ impl FileHandler for OrgHandler {
             modified: std::fs::metadata(ctx.source_path.clone())?
                 .modified()?
                 .into(),
-            // created: std::fs::metadata(ctx.source_path.clone())?.created()?.into(),
             url: format!(
                 "{}/{}",
                 ctx.site_url,

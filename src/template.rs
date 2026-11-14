@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: 2024 Ohin "Kazani" Taylor <kazani@kazani.dev>
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 Ohin "Kazani" Taylor <kazani@kazani.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 use std::{
     collections::HashMap,
@@ -86,7 +86,7 @@ mod test {
 
     #[test]
     fn test() {
-        let templates = Templates::new(&Path::new("data"));
+        let templates = Templates::new(Path::new("data"));
 
         assert_eq!(
             templates

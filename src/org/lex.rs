@@ -432,7 +432,6 @@ impl Lexer {
             })
         } else if let Ok(Some(caps)) = KEYWORD.captures(line) {
             if caps["name"].eq_ignore_ascii_case("attr_html") {
-                // TODO: proper argument parsing
                 let mut args = caps["value"]
                     .split(|character: char| character.is_ascii_whitespace())
                     .filter(|word| !word.is_empty());
