@@ -10,9 +10,9 @@ build_html = "2.4.0"
 chrono = { version = "0.4.31", features = ["clock", "serde"] }
 clap = { version = "4.3.23", features = ["derive"] }
 dyn-clone = "1.0.16"
-env_logger = "0.10.0"
-fancy-regex = "0.11.0"
-html-minifier = "5.0.0"
+env_logger = "0.11.0"
+fancy-regex = "0.20.0"
+html-minifier = "6.0.0"
 lazy_static = "1.4.0"
 lightningcss = { version = "1.0.0-alpha.57" }
 log = "0.4.20"
