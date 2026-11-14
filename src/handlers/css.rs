@@ -7,7 +7,7 @@ use parcel_sourcemap::SourceMap;
 use std::io::Write as _;
 
 use crate::{
-    handlers::{context::FileContext, handler::FileHandler, open_as_writable, HandlerError},
+    handlers::{HandlerError, context::FileContext, handler::FileHandler, open_as_writable},
     metadata::Metadata,
 };
 
@@ -15,26 +15,24 @@ use crate::{
 pub struct CSSBundler {}
 
 impl CSSBundler {
-    fn make_config<'provider, 'source, 'modules, 'warnings, 'context>(
+    fn make_config<'provider, 'source, 'context>(
         file_provider: &'provider FileProvider,
         source_map: &'source mut SourceMap,
         ctx: &'context FileContext,
     ) -> Result<
-        StyleSheet<'provider, 'modules>,
+        StyleSheet<'provider>,
         lightningcss::error::Error<BundleErrorKind<'provider, std::io::Error>>,
     > {
-        let options = lightningcss::stylesheet::ParserOptions::<'modules, 'provider> {
+        let options = lightningcss::stylesheet::ParserOptions::<'provider> {
             filename: ctx.relative_path.to_str().unwrap().to_owned(),
-            css_modules: None as Option<lightningcss::css_modules::Config<'modules>>,
+            css_modules: None as Option<lightningcss::css_modules::Config>,
             source_index: 0,
             error_recovery: false,
             warnings: None,
             flags: ParserFlags::CUSTOM_MEDIA | ParserFlags::NESTING,
         };
 
-        // TODO: fix by moving back into `handle_file` :|
-
-        let mut bundler = lightningcss::bundler::Bundler::<'provider, 'modules, 'source>::new(
+        let mut bundler = lightningcss::bundler::Bundler::<'provider, 'source>::new(
             file_provider,
             Some(source_map),
             options,
