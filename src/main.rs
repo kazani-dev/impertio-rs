@@ -30,7 +30,11 @@ fn main() -> anyhow::Result<()> {
     let mut config_path = PathBuf::from_str(&args.source)?;
     config_path.push("impertio.yaml");
 
-    let config: Config = serde_yaml::from_str(&std::fs::read_to_string(config_path)?)?;
+    let config = if config_path.exists() {
+        serde_yaml::from_str(&std::fs::read_to_string(config_path)?)?
+    } else {
+        Config::default()
+    };
 
     log::info!("Beginning to process `{}`", args.source);
     log::info!("Outputting to `{}`", args.dest);
