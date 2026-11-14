@@ -119,12 +119,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8"
 
 [[package]]
-name = "backtracking_iterator"
-version = "0.4.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7cc08f721c8ceea7cf3dc8ae760798067be6e763f9e39d9b0b105bd9cda34f5d"
-
-[[package]]
 name = "base64-simd"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -875,7 +869,6 @@ name = "impertio"
 version = "0.1.2"
 dependencies = [
  "anyhow",
- "backtracking_iterator",
  "build_html",
  "chrono",
  "clap",
@@ -887,7 +880,6 @@ dependencies = [
  "lightningcss",
  "log",
  "parcel_sourcemap",
- "relative-path",
  "rss",
  "serde",
  "serde_yaml",
@@ -1407,12 +1399,6 @@ name = "regex-syntax"
 version = "0.8.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
-
-[[package]]
-name = "relative-path"
-version = "1.9.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba39f3699c378cd8970968dcbff9c43159ea4cfbd88d43c00b22f2ef10a435d2"
 
 [[package]]
 name = "rend"
