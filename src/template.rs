@@ -30,6 +30,11 @@ impl Templates {
             tera.load_from_glob(&format!("{}/**/*", dir.to_str().unwrap()))?;
         }
 
+        if !tera.get_template_names().any(|name| name == "default.html") {
+            tera.add_raw_template("default.html", include_str!("default.html"))
+                .expect("Built-in fallback template must be valid");
+        }
+
         tera.autoescape_on(Vec::<&str>::new()); // I trust the page-writer not to XSS themself with a static site.
 
         Ok(tera)
