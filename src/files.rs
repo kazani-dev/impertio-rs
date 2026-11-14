@@ -10,6 +10,7 @@ use crate::handlers::html::HTMLHandler;
 use crate::handlers::org::OrgHandler;
 use crate::metadata::Metadata;
 use crate::template::Templates;
+use sitemap_rs::jiff;
 use sitemap_rs::url::Url;
 use sitemap_rs::url_set::UrlSet;
 use std::collections::HashMap;
@@ -140,7 +141,12 @@ impl FileDispatcher {
             .iter()
             .filter_map(|meta| match meta {
                 Metadata::Article { modified, url, .. } => Url::builder(url.to_string())
-                    .last_modified((*modified).into())
+                    .last_modified(jiff::Zoned::new(
+                        Into::<std::time::SystemTime>::into(*modified)
+                            .try_into()
+                            .unwrap(),
+                        jiff::tz::TimeZone::UTC,
+                    ))
                     .build()
                     .ok(),
 
