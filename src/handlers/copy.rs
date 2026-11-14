@@ -24,7 +24,7 @@ impl FileHandler for CopyHandler {
 
         log::warn!(
             "File {} not recognized. Copying as-is...",
-            &ctx.relative_path.to_str().unwrap()
+            ctx.relative_path.to_str().unwrap()
         );
 
         open_as_writable(&ctx.output_path)?

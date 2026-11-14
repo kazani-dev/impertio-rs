@@ -28,7 +28,7 @@ fn path_to_rel_path(root: PathBuf, path: PathBuf) -> PathBuf {
     }
 }
 
-fn filter_file(file: &PathBuf) -> bool {
+fn filter_file(file: &Path) -> bool {
     let filename = file.file_name().unwrap().to_str().unwrap();
 
     let is_backup = filename.ends_with("~");
@@ -118,7 +118,7 @@ impl FileDispatcher {
         let files: Vec<FileContext> = walkdir::WalkDir::new(dir.clone())
             .into_iter()
             .map(|file| file.as_ref().unwrap().path().canonicalize().unwrap())
-            .filter(filter_file)
+            .filter(|path| filter_file(path))
             .map(|file| {
                 self.create_context(
                     data_path.clone(),
@@ -191,7 +191,7 @@ impl FileDispatcher {
                 last_build_date: None,
                 categories: rss_config
                     .categories
-                    .unwrap_or_else(|| vec![])
+                    .unwrap_or_default()
                     .iter()
                     .map(|category| rss::Category {
                         name: category.name.clone(),
@@ -221,8 +221,8 @@ impl FileDispatcher {
                     name: ti.name,
                     link: ti.link,
                 }),
-                skip_hours: rss_config.skip_hours.unwrap_or_else(|| vec![]),
-                skip_days: rss_config.skip_days.unwrap_or_else(|| vec![]),
+                skip_hours: rss_config.skip_hours.unwrap_or_default(),
+                skip_days: rss_config.skip_days.unwrap_or_default(),
                 extensions: Default::default(),
                 itunes_ext: None,
                 dublin_core_ext: None,

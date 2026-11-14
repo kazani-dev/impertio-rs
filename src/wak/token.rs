@@ -63,7 +63,7 @@ impl Span {
             return true;
         }
 
-        return false;
+        false
     }
 }
 

@@ -97,7 +97,7 @@ impl FileHandler for CSSBundler {
     ) -> anyhow::Result<()> {
         log::info!(
             "Bundling CSS file `{}`",
-            &ctx.relative_path.to_str().unwrap()
+            ctx.relative_path.to_str().unwrap()
         );
 
         let file_provider = FileProvider::new();

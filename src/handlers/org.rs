@@ -53,7 +53,7 @@ impl FileHandler for OrgHandler {
                 "Parsing index of `/{}`",
                 ctx.relative_path
                     .parent()
-                    .unwrap_or(&Path::new("<root>"))
+                    .unwrap_or(Path::new("<root>"))
                     .to_str()
                     .unwrap()
             ),

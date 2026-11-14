@@ -174,7 +174,7 @@ impl Document {
                                                             ));
                                                         }
 
-                                                        if tags.len() > 0 {
+                                                        if !tags.is_empty() {
                                                             attributes.push((
                                                                 "data-tags".into(),
                                                                 tags.join(", "),

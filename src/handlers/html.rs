@@ -22,7 +22,7 @@ impl FileHandler for HTMLHandler {
     ) -> anyhow::Result<()> {
         // TODO: Tera templating.
 
-        log::info!("Minifying `{}`", &ctx.relative_path.to_str().unwrap());
+        log::info!("Minifying `{}`", ctx.relative_path.to_str().unwrap());
 
         let mut html_minifier = HTMLMinifier::new();
         html_minifier.set_minify_code(false);
