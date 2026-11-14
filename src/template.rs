@@ -24,17 +24,13 @@ impl Templates {
     /// Creates a Tera instance with the files and dirs
     /// Also disables autoescape
     fn create_tera(dirs: Vec<&Path>) -> Result<Tera, tera::Error> {
-        let mut tera: Tera = Tera::default();
+        let mut tera = Tera::default();
 
         for dir in dirs {
-            let mut pb = dir.to_owned();
-            pb.push("**");
-            pb.push("*");
-
-            tera.extend(&Tera::parse(pb.to_str().unwrap())?)?;
+            tera.load_from_glob(&format!("{}/**/*", dir.to_str().unwrap()))?;
         }
 
-        tera.autoescape_on(vec![]); // I trust the page-writer not to XSS themself with a static site.
+        tera.autoescape_on(Vec::<&str>::new()); // I trust the page-writer not to XSS themself with a static site.
 
         Ok(tera)
     }
@@ -47,7 +43,11 @@ impl Templates {
         ctx: Option<HashMap<&str, String>>,
         metadata: Metadata,
     ) -> Result<String, tera::Error> {
-        let mut context: Context = Context::new();
+        let mut context = match ctx {
+            Some(ctx) => Context::from_serialize(&ctx)?,
+            None => Context::new(),
+        };
+
         context.insert("content", contents);
 
         match metadata {
@@ -68,12 +68,6 @@ impl Templates {
                 context.insert("description", &description);
             }
             _ => panic!("Unreachable code."),
-        }
-
-        if let Some(ctx) = ctx {
-            for (key, value) in ctx.iter() {
-                context.insert(*key, value);
-            }
         }
 
         let mut templates_dir = self.dir.clone();

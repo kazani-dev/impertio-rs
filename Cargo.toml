@@ -21,6 +21,6 @@ rss = "2.0.7"
 serde = { version = "1.0.197", features = ["derive"] }
 serde_yaml = "0.9.32"
 sitemap-rs = "0.2.0"
-tera = "1.19.1"
+tera = { version = "2", features = ["glob_fs"] }
 unicode-segmentation = "1.10.1"
 walkdir = "2.3.3"
