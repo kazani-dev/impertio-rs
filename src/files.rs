@@ -1,8 +1,13 @@
-// SPDX-FileCopyrightText: 2024 Ohin "Kazani" Taylor <kazani@kazani.dev>
+// SPDX-FileCopyrightText: 2024–2026 Ohin "Kazani" Taylor <kazani@kazani.dev>
 // SPDX-License-Identifier: MIT
 
 use crate::config::Config;
-use crate::handler::{CopyHandler, FileContext, FileHandler, OrgHandler};
+use crate::handlers::context::FileContext;
+use crate::handlers::copy::CopyHandler;
+use crate::handlers::css::CSSBundler;
+use crate::handlers::handler::FileHandler;
+use crate::handlers::html::HTMLHandler;
+use crate::handlers::org::OrgHandler;
 use crate::metadata::Metadata;
 use crate::template::Templates;
 use sitemap_rs::url::Url;
@@ -31,9 +36,10 @@ fn filter_file(file: &PathBuf) -> bool {
     file.is_file()
         && !is_buffer
         && !is_backup
-        && !file
-            .components()
-            .any(|s| AsRef::<OsStr>::as_ref(&s).to_str() == Some(".git"))
+        && !file.components().any(|s| {
+            [Some(".git"), Some("templates")].contains(&AsRef::<OsStr>::as_ref(&s).to_str())
+        })
+        && file.file_name().map(|v| v.to_str().unwrap()) != Some("impertio.yaml")
 }
 
 pub struct FileDispatcher {
@@ -58,6 +64,9 @@ impl FileDispatcher {
     fn register_handlers(&mut self) {
         self.register_handler::<OrgHandler>("org");
         self.register_handler::<CopyHandler>("_default");
+        self.register_handler::<CSSBundler>("bundle.css");
+        self.register_handler::<CSSBundler>("css");
+        self.register_handler::<HTMLHandler>("html");
     }
 
     fn register_handler<H: FileHandler + 'static>(&mut self, extension: &str) {
@@ -94,6 +103,7 @@ impl FileDispatcher {
             &rel_file,
             &file,
             &new_file,
+            &root,
             &self.templates,
             metadata,
         )
@@ -102,7 +112,7 @@ impl FileDispatcher {
     pub fn handle_files(&mut self, data_dir: String, dir: String) -> anyhow::Result<()> {
         let root_path = Path::new(&dir).canonicalize().unwrap();
         let data_path = Path::new(&data_dir).canonicalize().unwrap();
-        let metadata_vec: Arc<Mutex<Vec<Metadata>>> = Arc::new(Mutex::new(vec![]));
+        let metadata_entries: Arc<Mutex<Vec<Metadata>>> = Arc::new(Mutex::new(vec![]));
 
         let files: Vec<FileContext> = walkdir::WalkDir::new(dir.clone())
             .into_iter()
@@ -113,7 +123,7 @@ impl FileDispatcher {
                     data_path.clone(),
                     root_path.clone(),
                     path_to_rel_path(root_path.clone(), file.clone()),
-                    metadata_vec.clone(),
+                    metadata_entries.clone(),
                 )
             })
             .collect();
@@ -124,28 +134,38 @@ impl FileDispatcher {
             .filter_map(|res| res.ok())
             .collect();
 
-        metadata_vec.lock().unwrap().extend(metadata.clone());
+        metadata_entries.lock().unwrap().extend(metadata.clone());
 
         let urls: Vec<Url> = metadata
             .iter()
             .filter_map(|meta| match meta {
-                Metadata::Article { modified, url, .. } => {
-                    let mut builder = Url::builder(url.to_string());
-                    builder.last_modified((*modified).into());
-                    builder.build().ok()
-                }
+                Metadata::Article { modified, url, .. } => Url::builder(url.to_string())
+                    .last_modified((*modified).into())
+                    .build()
+                    .ok(),
+
                 _ => None,
             })
             .collect();
 
         files.iter().for_each(|ctx| {
-            self.handle(ctx, |handler, ctx| handler.handle_file(ctx.clone()))
-                .unwrap()
+            let meta = metadata.iter().find(|v| match v {
+                Metadata::Article { filename, .. } => {
+                    filename == ctx.relative_path.to_str().unwrap()
+                }
+
+                _ => false,
+            });
+
+            self.handle(ctx, |handler, ctx| {
+                handler.handle_file(ctx.clone(), meta.cloned())
+            })
+            .unwrap()
         });
 
-        if urls.len() > 0 {
+        if !urls.is_empty() {
             let sitemap_path = format!("{}/sitemap.xml", data_path.clone().display());
-            log::info!("Generating `{}`", sitemap_path);
+            log::info!("Generating `sitemap.xml`");
             let sitemap_file =
                 std::fs::File::create(sitemap_path).expect("Unable to write sitemap.xml");
             let url_set = UrlSet::new(urls.clone()).expect("failed a <urlset> validation");
@@ -212,6 +232,7 @@ impl FileDispatcher {
                             url,
                             author,
                             tags,
+                            filename: _,
                         } => Some(rss::Item {
                             title: Some(title.to_string()),
                             link: Some(url.to_string()),
@@ -238,13 +259,14 @@ impl FileDispatcher {
                             itunes_ext: None,
                             dublin_core_ext: None,
                         }),
+
                         _ => None,
                     })
                     .collect(),
             };
 
             let rss_path = format!("{}/feed", data_path.clone().display());
-            log::info!("Generating `{}` (RSS)", rss_path);
+            log::info!("Generating `{rss_path}` (RSS)");
 
             let rss_file = std::fs::File::create(rss_path).expect("Unable to write RSS feed");
 

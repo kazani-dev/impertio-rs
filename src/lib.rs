@@ -3,7 +3,8 @@
 
 pub mod config;
 pub mod files;
-pub mod handler;
-pub mod metadata;
-pub mod org;
-pub mod template;
+mod handlers;
+mod metadata;
+mod org;
+mod template;
+mod wak;

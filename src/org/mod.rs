@@ -1,16 +1,15 @@
-// SPDX-FileCopyrightText: 2024 Ohin "Kazani" Taylor <kazani@kazani.dev>
+// SPDX-FileCopyrightText: 2026 Ohin "Kazani" Taylor <kazani@kazani.dev>
 // SPDX-License-Identifier: MIT
 
 use std::collections::HashMap;
 
 mod html;
 mod lex;
-pub mod inline;
 
 use build_html::{Container, ContainerType, Html, HtmlContainer};
 use lex::{Lexer, TokenKind};
 
-use crate::{handler::FileContext, metadata::Metadata};
+use crate::{handlers::context::FileContext, metadata::Metadata};
 
 type Inner = String;
 
@@ -28,6 +27,12 @@ pub enum Node {
         type_: String,
         args: Vec<String>,
         contents: Inner,
+    },
+    GreaterBlock {
+        type_: String,
+        args: Vec<String>,
+        contents: Inner,
+        html_attributes: HashMap<String, String>,
     },
     Table {
         rows: Vec<Vec<Inner>>,
@@ -47,8 +52,13 @@ pub struct Document {
 }
 
 impl Document {
-    pub fn parse(content: &str, filename: &str, ctx: FileContext) -> Result<Self, String> {
-        let mut slf = Self {
+    pub fn parse(
+        content: &str,
+        filename: &str,
+        relative_filename: &str,
+        ctx: FileContext,
+    ) -> Result<Self, String> {
+        let mut this = Self {
             metadata: HashMap::new(),
             sections: vec![Section {
                 nodes: vec![],
@@ -67,20 +77,20 @@ impl Document {
                     tags,
                     commented,
                     ..
-                } => slf.add_to_last(Node::Heading {
+                } => this.add_to_last(Node::Heading {
                     level,
                     title,
                     todo_state,
                     tags,
                     commented,
                 }),
-                TokenKind::Paragraph { content } => slf.add_to_last(Node::Paragraph(content)),
+                TokenKind::Paragraph { content } => this.add_to_last(Node::Paragraph(content)),
                 TokenKind::LesserBlock {
                     _type,
                     contents,
                     args,
                 } => {
-                    slf.add_to_last(Node::LesserBlock {
+                    this.add_to_last(Node::LesserBlock {
                         args: args
                             .split(" ")
                             .map(|x| x.to_owned())
@@ -89,25 +99,33 @@ impl Document {
                         type_: _type,
                     });
                 }
-                TokenKind::Table { rows } => slf.add_to_last(Node::Table { rows }),
+                TokenKind::GreaterBlock {
+                    _type,
+                    contents,
+                    args,
+                } => {
+                    this.add_to_last(Node::GreaterBlock {
+                        args: args
+                            .split(" ")
+                            .map(|x| x.to_owned())
+                            .collect::<Vec<String>>(),
+                        contents: contents.join("\n"),
+                        type_: _type,
+                        html_attributes: token.token_attrs,
+                    });
+                }
+                TokenKind::Table { rows } => this.add_to_last(Node::Table { rows }),
                 TokenKind::Keyword { name, content } => {
-                    slf.metadata.insert(name, content);
+                    this.metadata.insert(name, content);
                 }
                 TokenKind::Comment { .. } => {}
                 TokenKind::Macro { name, args } => match name.as_str() {
-                    "listing" => slf.sections.push(Section {
-                        nodes: vec![
-                            Node::Heading {
-                                level: 1,
-                                title: "Articles".into(),
-                                todo_state: None,
-                                tags: vec![],
-                                commented: false,
-                            },
-                            Node::LesserBlock {
-                                type_: "export".into(),
-                                args: vec!["html".into()],
-                                contents: Container::new(ContainerType::Div)
+                    "listing" => this.sections.push(Section {
+                        nodes: vec![Node::LesserBlock {
+                            type_: "export".into(),
+                            args: vec!["html".into()],
+                            contents: "</div>".to_owned()
+                                + &Container::new(ContainerType::Div)
                                     .with_attributes([("class", "articles")])
                                     .with_raw(
                                         ctx.metadata
@@ -122,7 +140,12 @@ impl Document {
                                                     tags,
                                                     modified,
                                                     url,
+                                                    filename: md_fname,
                                                 } => {
+                                                    if md_fname == relative_filename {
+                                                        return None;
+                                                    }
+
                                                     if url.starts_with(
                                                         &(ctx.site_url.clone() + &args[0]),
                                                     ) {
@@ -202,9 +225,9 @@ impl Document {
                                             .collect::<Vec<String>>()
                                             .join(""),
                                     )
-                                    .to_html_string(),
-                            },
-                        ],
+                                    .to_html_string()
+                                + "<div style=\"display: none;\">",
+                        }],
                         commented: false,
                     }),
                     _ => todo!("Macro `{}` not defined.", name),
@@ -213,7 +236,7 @@ impl Document {
             }
         }
 
-        Ok(slf)
+        Ok(this)
     }
 
     fn add_to_last(&mut self, node: Node) {
@@ -231,16 +254,21 @@ impl Document {
         }
     }
 
-    pub fn parse_file(filename: &str, ctx: FileContext) -> Result<Self, String> {
+    pub fn parse_file(
+        filename: &str,
+        relative_filename: &str,
+        ctx: FileContext,
+    ) -> Result<Self, String> {
         Self::parse(
             &std::fs::read_to_string(filename).map_err(|_| "IO error of some kind".to_owned())?,
             filename,
+            relative_filename,
             ctx,
         )
     }
 
     pub fn to_html(&self) -> String {
-        super::org::html::HtmlBuilder::new().from_document(self)
+        super::org::html::HtmlBuilder::from_document(self)
     }
 }
 
@@ -252,7 +280,7 @@ mod test {
     #[test]
     fn title() {
         assert_eq!(
-            Document::parse("#+TITLE: hello", "hello.org", Default::default()),
+            Document::parse("#+TITLE: hello", "hello.org", "", Default::default()),
             Ok(Document {
                 metadata: HashMap::<String, String>::from_iter(vec![(
                     "title".into(),
@@ -269,7 +297,7 @@ mod test {
     #[test]
     fn heading() {
         assert_eq!(
-            Document::parse("* test", "heading.org", Default::default()),
+            Document::parse("* test", "heading.org", "", Default::default()),
             Ok(Document {
                 metadata: HashMap::new(),
                 sections: vec![
@@ -298,6 +326,7 @@ mod test {
             Document::parse(
                 "#+BEGIN_SRC python\nprint('Hello, world!')\n#+END_SRC",
                 "py_hello.org",
+                "",
                 Default::default()
             ),
             Ok(Document {
@@ -320,11 +349,30 @@ mod test {
             Document::parse(
                 "* TODO COMMENT something\n\nsome text",
                 "comment_heading.org",
+                "./comment_heading.org",
                 Default::default()
             ),
             Ok(Document {
-                metadata: HashMap::new(),
-                sections: vec![]
+                metadata: Default::default(),
+                sections: vec![
+                    Section {
+                        nodes: vec![],
+                        commented: false
+                    },
+                    Section {
+                        nodes: vec![
+                            Node::Heading {
+                                level: 1,
+                                title: "something".into(),
+                                todo_state: Some("TODO".into()),
+                                tags: vec![],
+                                commented: true
+                            },
+                            Node::Paragraph("some text".into())
+                        ],
+                        commented: true
+                    }
+                ]
             })
         )
     }

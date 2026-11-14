@@ -12,6 +12,7 @@ pub enum Metadata {
         modified: chrono::DateTime<chrono::Utc>,
 
         url: String,
+        filename: String,
     },
     Image {
         url: String,

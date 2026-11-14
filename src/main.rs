@@ -4,7 +4,7 @@
 use std::{path::PathBuf, str::FromStr};
 
 use clap::Parser;
-use impertio::config::Config;
+use impertio::{config::Config, files::FileDispatcher};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -35,7 +35,7 @@ fn main() -> anyhow::Result<()> {
     log::info!("Beginning to process `{}`", args.source);
     log::info!("Outputting to `{}`", args.dest);
 
-    let mut fd = impertio::files::FileDispatcher::new(&args.source, config);
+    let mut fd = FileDispatcher::new(&args.source, config);
 
     fd.handle_files(args.dest, args.source)?;
 

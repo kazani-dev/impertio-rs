@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2024 Ohin "Kazani" Taylor <kazani@kazani.dev>
 // SPDX-License-Identifier: MIT
 
+use std::collections::HashMap;
+
 use fancy_regex::{Match, Regex};
 use lazy_static::lazy_static;
 
@@ -51,7 +53,7 @@ pub enum TokenKind {
     },
 
     Planning {
-        _type: String,
+        key: String,
         value: String,
     },
 
@@ -115,6 +117,7 @@ pub enum TokenKind {
 pub struct Token {
     pub kind: TokenKind,
     pub location: Location,
+    pub token_attrs: HashMap<String, String>,
 }
 
 fn match_to_str(match_: Match) -> String {
@@ -130,7 +133,7 @@ enum State {
         start: Location,
     },
     Block {
-        _type: Option<String>,
+        type_: Option<String>,
         args: String,
         lines: Vec<String>,
         start: Location,
@@ -142,10 +145,11 @@ pub struct Lexer {
     valid_for_initial_drawer: bool,
     state: State,
     tokens: Vec<Token>,
+    token_attrs: HashMap<String, String>,
 }
 
 lazy_static! {
-    static ref HEADING_REGEX: Regex = Regex::new(r#"(?<stars>\*+)\s+(?<todo_state>(?:(?!COMMENT)[A-Z]{2,})\s+)?(?<priority>#\[[a-zA-Z0-9]\]\s+)?(?<title>[^\n]+?)(?<tags>\s+\:([a-zA-Z0-9_@#%]+\:)+)?(?:\s+\[(?<completion_amount>(?:\d+\/\d+)|(?:[\d.]+%))\])?$"#).unwrap();
+    static ref HEADING_REGEX: Regex = Regex::new(r#"(?<stars>\*+)\s+(?<todo_state>(?:(?!COMMENT)[A-Z]{2,})\s+)?(?<priority>#\[[a-zA-Z0-9]\]\s+)?(?<comment>COMMENT\s+)?(?<title>[^\n]+?)(?<tags>\s+\:([a-zA-Z0-9_@#%]+\:)+)?(?:\s+\[(?<completion_amount>(?:\d+\/\d+)|(?:[\d.]+%))\])?$"#).unwrap();
     static ref PLANNING_REGEX: Regex = Regex::new(r"^\s+(?<type>\w+):\s*(?<value>[^\n]+)").unwrap();
     static ref DRAWER_REGEX: Regex = Regex::new(r"^\s+:(?<name>[\w_-]+):").unwrap();
     static ref CLOSE_DRAWER_REGEX: Regex = Regex::new(r"(?i)^\s+:end:").unwrap();
@@ -168,22 +172,24 @@ impl Lexer {
             valid_for_initial_drawer: true,
             state: State::Default,
             tokens: vec![],
+            token_attrs: Default::default(),
         }
     }
 
-    fn wrap(&self, kind: TokenKind) -> Option<Token> {
+    fn wrap(&mut self, kind: TokenKind) -> Option<Token> {
         Some(Token {
             location: self.current_location.clone(),
             kind,
+            token_attrs: std::mem::take(&mut self.token_attrs),
         })
     }
 
     pub fn lex(&mut self, content: &str) -> Result<Vec<Token>, String> {
-        let lines = content.split(|char| char == '\n');
+        let lines = content.split('\n');
 
         for line in lines {
             if let Some(token) = self.handle_line(line) {
-                self.tokens.push(token.clone());
+                self.tokens.push(token);
                 self.valid_for_initial_drawer = matches!(
                     self.tokens.last(),
                     Some(Token {
@@ -225,12 +231,12 @@ impl Lexer {
 
         lines
             .iter()
-            .map(|line| (&line[shared_indent..]).to_owned())
+            .map(|line| line[shared_indent..].to_owned())
             .collect()
     }
 
     fn construct_block(
-        &self,
+        &mut self,
         type_: Option<String>,
         lines: Vec<String>,
         args: String,
@@ -259,6 +265,7 @@ impl Lexer {
                 },
             },
             location: start,
+            token_attrs: std::mem::take(&mut self.token_attrs),
         })
     }
 
@@ -269,7 +276,7 @@ impl Lexer {
                 self.handle_drawer(line, name.to_owned(), lines.to_owned(), start.to_owned())
             }
             State::Block {
-                _type,
+                type_: _type,
                 lines,
                 args,
                 start,
@@ -297,6 +304,7 @@ impl Lexer {
                     contents: lines.to_owned(),
                 },
                 location: start.clone(),
+                token_attrs: std::mem::take(&mut self.token_attrs),
             };
 
             self.state = State::Default;
@@ -341,13 +349,13 @@ impl Lexer {
 
             token
         } else {
-            let mut tmp_lines: Vec<String> = lines;
+            let mut lines: Vec<String> = lines;
 
-            tmp_lines.push(line.to_owned());
+            lines.push(line.to_owned());
 
             self.state = State::Block {
-                lines: tmp_lines,
-                _type,
+                lines,
+                type_: _type,
                 args,
                 start,
             };
@@ -376,27 +384,26 @@ impl Lexer {
                     .name("priority")
                     .map(match_to_str)
                     .map(|x| (x[2..x.len() - 1]).to_owned()),
-                commented: caps["title"].starts_with("COMMENT"),
+                commented: caps.name("comment").is_some(),
                 title: caps["title"].into(),
                 archived: tags.contains(&"ARCHIVED".to_owned()),
                 tags,
                 completion_amount: caps.name("completion_amount").map(match_to_str),
             })
-        } else if {
-            matches!(
-                self.tokens.last(),
-                Some(Token {
-                    kind: TokenKind::Planning { .. },
-                    ..
-                }) | Some(Token {
-                    kind: TokenKind::Heading { .. },
-                    ..
-                })
-            ) && matches!(PLANNING_REGEX.captures(line), Ok(Some(_)))
-        } {
+        } else if matches!(
+            self.tokens.last(),
+            Some(Token {
+                kind: TokenKind::Planning { .. },
+                ..
+            }) | Some(Token {
+                kind: TokenKind::Heading { .. },
+                ..
+            })
+        ) && matches!(PLANNING_REGEX.captures(line), Ok(Some(_)))
+        {
             let caps = PLANNING_REGEX.captures(line).unwrap().unwrap();
             self.wrap(TokenKind::Planning {
-                _type: caps["type"].into(),
+                key: caps["type"].into(),
                 value: caps["value"].into(),
             })
         } else if let Ok(Some(caps)) = DRAWER_REGEX.captures(line) {
@@ -409,7 +416,7 @@ impl Lexer {
             None
         } else if let Ok(Some(caps)) = BLOCK_REGEX.captures(line) {
             self.state = State::Block {
-                _type: caps
+                type_: caps
                     .name("type")
                     .map(match_to_str)
                     .map(|x| x.to_ascii_lowercase()),
@@ -424,17 +431,41 @@ impl Lexer {
                 content: caps["content"].to_owned(),
             })
         } else if let Ok(Some(caps)) = KEYWORD.captures(line) {
+            if caps["name"].eq_ignore_ascii_case("attr_html") {
+                // TODO: proper argument parsing
+                let mut args = caps["value"]
+                    .split(|character: char| character.is_ascii_whitespace())
+                    .filter(|word| !word.is_empty());
+
+                while let (Some(key), Some(mut value)) = (
+                    args.next().and_then(|key| key.strip_prefix(':')),
+                    args.next(),
+                ) {
+                    if let Some(stripped) = value.strip_prefix('"') {
+                        value = stripped;
+                    }
+
+                    if let Some(stripped) = value.strip_suffix('"') {
+                        value = stripped;
+                    }
+
+                    self.token_attrs.insert(key.into(), value.into());
+                }
+
+                return None;
+            }
+
             self.wrap(TokenKind::Keyword {
-                name: caps["name"].to_ascii_lowercase().into(),
+                name: caps["name"].to_ascii_lowercase(),
                 content: caps["value"].into(),
             })
         } else if let Ok(Some(caps)) = MACRO.captures(line) {
             self.wrap(TokenKind::Macro {
-                name: caps["name"].to_ascii_lowercase().into(),
+                name: caps["name"].to_ascii_lowercase(),
                 args: if let Some(args_match) = caps.name("args") {
                     let args_str = args_match.as_str();
 
-                    if args_str == "" {
+                    if args_str.is_empty() {
                         vec![]
                     } else {
                         let mut args: Vec<String> = vec![];
@@ -473,7 +504,7 @@ impl Lexer {
                 },
             })
         } else if TABLE_ROW.is_match(line).unwrap() {
-            match self.tokens.last().clone() {
+            match self.tokens.last() {
                 Some(Token {
                     kind: TokenKind::Table { rows },
                     ..
@@ -496,15 +527,16 @@ impl Lexer {
                     None
                 }
                 _ => self.wrap(TokenKind::Table {
-                    rows: vec![line
-                        .trim()
-                        .split("|")
-                        .map(|x| x.trim().to_owned())
-                        .collect::<Vec<_>>()],
+                    rows: vec![
+                        line.trim()
+                            .split("|")
+                            .map(|x| x.trim().to_owned())
+                            .collect::<Vec<_>>(),
+                    ],
                 }),
             }
         } else {
-            match self.tokens.last().clone() {
+            match self.tokens.last() {
                 Some(Token {
                     kind: TokenKind::Paragraph { content },
                     ..
@@ -548,7 +580,47 @@ mod test {
     :enD:
 "#
             ),
-            Ok(vec![])
+            Ok(vec![
+                Token {
+                    kind: TokenKind::Heading {
+                        level: 1,
+                        todo_state: Some("TODO".into()),
+                        priority: Some("A".into()),
+                        commented: true,
+                        title: "test".into(),
+                        tags: vec!["abc".into()],
+                        archived: false,
+                        completion_amount: Some("3%".into())
+                    },
+                    location: Location {
+                        file: "headings.org".into(),
+                        line: 2
+                    },
+                    token_attrs: Default::default(),
+                },
+                Token {
+                    kind: TokenKind::Planning {
+                        key: "DEADLINE".into(),
+                        value: "tomorrow".into()
+                    },
+                    location: Location {
+                        file: "headings.org".into(),
+                        line: 3
+                    },
+                    token_attrs: Default::default(),
+                },
+                Token {
+                    kind: TokenKind::Drawer {
+                        name: "drawer".into(),
+                        contents: vec!["    something: nothing".into()]
+                    },
+                    location: Location {
+                        file: "headings.org".into(),
+                        line: 4
+                    },
+                    token_attrs: Default::default(),
+                }
+            ])
         )
     }
 
@@ -560,7 +632,17 @@ mod test {
     abc: another
     :end:"#
             ),
-            Ok(vec![])
+            Ok(vec![Token {
+                kind: TokenKind::Drawer {
+                    name: "drawer".into(),
+                    contents: vec!["    abc: another".into()]
+                },
+                location: Location {
+                    file: "zero.org".into(),
+                    line: 1
+                },
+                token_attrs: Default::default(),
+            }])
         )
     }
 
@@ -581,7 +663,8 @@ hewwo
                     location: Location {
                         file: "comments.org".into(),
                         line: 1
-                    }
+                    },
+                    token_attrs: Default::default(),
                 },
                 Token {
                     kind: TokenKind::Comment {
@@ -590,7 +673,8 @@ hewwo
                     location: Location {
                         file: "comments.org".into(),
                         line: 4
-                    }
+                    },
+                    token_attrs: Default::default(),
                 }
             ])
         )
@@ -614,7 +698,8 @@ noooo"#
                     location: Location {
                         file: "paragraphs.org".into(),
                         line: 1
-                    }
+                    },
+                    token_attrs: Default::default(),
                 },
                 Token {
                     kind: TokenKind::Paragraph {
@@ -623,7 +708,8 @@ noooo"#
                     location: Location {
                         file: "paragraphs.org".into(),
                         line: 4
-                    }
+                    },
+                    token_attrs: Default::default(),
                 }
             ])
         )
@@ -647,7 +733,8 @@ noooo"#
                 location: Location {
                     file: "src.org".into(),
                     line: 1
-                }
+                },
+                token_attrs: Default::default(),
             }])
         )
     }
@@ -672,7 +759,8 @@ noooo"#
                     location: Location {
                         file: "src.org".into(),
                         line: 1
-                    }
+                    },
+                    token_attrs: Default::default(),
                 },
                 Token {
                     kind: TokenKind::Macro {
@@ -682,7 +770,8 @@ noooo"#
                     location: Location {
                         file: "src.org".into(),
                         line: 2
-                    }
+                    },
+                    token_attrs: Default::default(),
                 },
                 Token {
                     kind: TokenKind::Macro {
@@ -692,7 +781,8 @@ noooo"#
                     location: Location {
                         file: "src.org".into(),
                         line: 3
-                    }
+                    },
+                    token_attrs: Default::default(),
                 },
                 Token {
                     kind: TokenKind::Macro {
@@ -702,7 +792,8 @@ noooo"#
                     location: Location {
                         file: "src.org".into(),
                         line: 4
-                    }
+                    },
+                    token_attrs: Default::default(),
                 },
                 Token {
                     kind: TokenKind::Macro {
@@ -712,7 +803,8 @@ noooo"#
                     location: Location {
                         file: "src.org".into(),
                         line: 5
-                    }
+                    },
+                    token_attrs: Default::default(),
                 },
                 Token {
                     kind: TokenKind::Macro {
@@ -722,7 +814,8 @@ noooo"#
                     location: Location {
                         file: "src.org".into(),
                         line: 6
-                    }
+                    },
+                    token_attrs: Default::default(),
                 }
             ])
         )

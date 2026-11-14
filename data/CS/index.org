@@ -1,5 +1,6 @@
 #+TITLE: Computer Science
 #+AUTHOR: Kazani
 #+DESC: Computer science stuff /shrug
+#+TEMPLATE: category_index
 
 test
