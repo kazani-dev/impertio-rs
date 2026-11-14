@@ -3,6 +3,7 @@ name = "impertio"
 version = "0.1.2"
 edition = "2024"
 repository = "https://git.kazani.dev/Kazani/impertio-rs"
+license = "AGPL-3.0-or-later"
 
 [dependencies]
 anyhow = "1.0.77"

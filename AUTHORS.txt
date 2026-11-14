@@ -1,0 +1,5 @@
+As an additional term under Section 7(b) of the AGPL-3.0, this file and
+its attribution notices must be preserved intact in all distributions and
+modified versions of this software.
+
+Ohin "Kazani" Taylor <kazani@kazani.dev>
