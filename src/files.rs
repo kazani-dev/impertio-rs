@@ -166,7 +166,12 @@ impl FileDispatcher {
             self.handle(ctx, |handler, ctx| {
                 handler.handle_file(ctx.clone(), meta.cloned())
             })
-            .unwrap()
+            .unwrap_or_else(|error| {
+                panic!(
+                    "while processing {}: {error}",
+                    ctx.source_path.to_string_lossy()
+                )
+            })
         });
 
         if !urls.is_empty() {
