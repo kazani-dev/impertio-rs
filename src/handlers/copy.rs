@@ -18,6 +18,21 @@ impl FileHandler for CopyHandler {
         ctx: FileContext,
         _file_metadata: Option<Metadata>,
     ) -> anyhow::Result<()> {
+        #[cfg(target_family = "unix")]
+        if ctx.source_path.is_symlink() {
+            let target_path = ctx.source_path.read_link()?;
+            let mut absolute_target_path = ctx.root.clone();
+            absolute_target_path.push(target_path);
+
+            let relative_path = pathdiff::diff_paths(
+                absolute_target_path,
+                ctx.source_path.parent().unwrap().canonicalize()?,
+            )
+            .unwrap();
+
+            std::os::unix::fs::symlink(relative_path, &ctx.output_path)?;
+        }
+
         if !needs_updated(&ctx.source_path, &ctx.output_path)? {
             return Ok(());
         }
@@ -34,6 +49,10 @@ impl FileHandler for CopyHandler {
     }
 
     fn extract_metadata(&mut self, ctx: FileContext) -> anyhow::Result<Metadata> {
+        if ctx.source_path.is_symlink() {
+            return Err(anyhow::anyhow!("Cannot extract metadata from a symlink."));
+        }
+
         if let Some(ext) = ctx.source_path.extension() {
             match ext.to_str().unwrap() {
                 "png" | "jpg" | "jpeg" | "webm" | "gif" => Ok(Metadata::Image {

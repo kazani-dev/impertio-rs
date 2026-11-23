@@ -34,7 +34,7 @@ fn filter_file(file: &Path) -> bool {
     let is_backup = filename.ends_with("~");
     let is_buffer = filename.ends_with("#") && filename.starts_with("#");
 
-    file.is_file()
+    (file.is_file() || file.is_symlink())
         && !is_buffer
         && !is_backup
         && !file.components().any(|s| {
@@ -117,7 +117,7 @@ impl FileDispatcher {
 
         let files: Vec<FileContext> = walkdir::WalkDir::new(dir.clone())
             .into_iter()
-            .map(|file| file.as_ref().unwrap().path().canonicalize().unwrap())
+            .map(|file| std::path::absolute(file.as_ref().unwrap().path()).unwrap())
             .filter(|path| filter_file(path))
             .map(|file| {
                 self.create_context(

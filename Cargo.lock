@@ -1019,6 +1019,7 @@ dependencies = [
  "lightningcss",
  "log",
  "parcel_sourcemap",
+ "pathdiff",
  "rss",
  "serde",
  "serde_yaml",
