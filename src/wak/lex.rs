@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use crate::wak::token::{Source, Span, Token, TokenKind};
+use crate::{
+    span::{Source, Span},
+    wak::token::{Token, TokenKind},
+};
 
 pub struct Lexer {
     pub source: Arc<Source>,
@@ -125,7 +128,7 @@ mod tests {
 
     #[test]
     fn lex_nonsense() {
-        let source = Source::new("gwah.wak".into(), " awa() wawa".into());
+        let source = Source::new("gwah.wak", " awa() wawa");
         let mut lexer = Lexer::new(source);
 
         let next = lexer.next().unwrap();

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2024-2026 Ohin "Kazani" Taylor <kazani@kazani.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use fancy_regex::Input;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -105,8 +106,8 @@ mod test {
                 .render(
                     "default.html",
                     "<h1>This is a test!</h1>",
-                    Some(HashMap::from_iter(vec![("title", "yes".into())])),
-                    Metadata::Article { title: "".into(), description: None, author: None, tags: vec![], modified: Default::default(), url: "".into(), filename: "".into() }
+                    None,
+                    Metadata::Article { title: "yes".into(), description: None, author: None, tags: vec![], modified: Default::default(), url: "".into(), filename: "".into() }
                 )
                 .unwrap(),
             "<html>\n\n<head>\n  \n  <title>yes</title>\n  \n  \n\n  \n</head>\n\n<body>\n  \n  <h1>This is a test!</h1>\n  \n</body>\n\n</html>"
